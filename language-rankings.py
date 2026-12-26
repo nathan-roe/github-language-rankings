@@ -18,19 +18,31 @@ headers = {
 
 
 def get_language_aggregate() -> dict:
-    response = requests.get(url=url, headers=headers)
-    response.raise_for_status()
-
+    # The repos endpoint paginates (30 per page by default, oldest first), so
+    # fetch every page -- otherwise newer repositories past the first page
+    # are silently left out of the aggregate.
     language_aggregate = {}
-    repos = response.json()
-    for r in repos:
-        if "languages_url" in r:
-            response = requests.get(url=r["languages_url"], headers=headers)
-            response.raise_for_status()
+    page = 1
+    while True:
+        response = requests.get(
+            url=url, headers=headers, params={"per_page": 100, "page": page}
+        )
+        response.raise_for_status()
 
-            lang_map = response.json()
-            for k, v in lang_map.items():
-                language_aggregate[k] = (language_aggregate[k] if k in language_aggregate else 0) + v
+        repos = response.json()
+        if not repos:
+            break
+
+        for r in repos:
+            if "languages_url" in r:
+                response = requests.get(url=r["languages_url"], headers=headers)
+                response.raise_for_status()
+
+                lang_map = response.json()
+                for k, v in lang_map.items():
+                    language_aggregate[k] = (language_aggregate[k] if k in language_aggregate else 0) + v
+
+        page += 1
     return language_aggregate
 
 

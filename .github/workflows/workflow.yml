@@ -4,6 +4,20 @@ on:
   push:
     branches:
       - "**"
+  # A push only triggers workflows in the repository that was pushed to, so
+  # changes in other repositories (e.g. a new project) can never trigger this
+  # workflow. Poll hourly instead; the job below only commits when the
+  # generated chart actually changed.
+  schedule:
+    - cron: "23 * * * *"
+  # Optional: another repository can request an immediate update by sending
+  # a repository_dispatch with event_type "update-visualization" (see README).
+  repository_dispatch:
+    types:
+      - update-visualization
+  # Manual: Actions tab -> "Update Visualization for Language Rankings" ->
+  # "Run workflow". The workflow file must exist on the branch selected there
+  # (push this change to the default branch first).
   workflow_dispatch: {}
 
 permissions:
@@ -15,7 +29,9 @@ concurrency:
 
 jobs:
   update-visualization:
-    if: github.actor != 'github-actions[bot]'
+    # Skip only bot-authored pushes (the chart commit made by this workflow),
+    # so the schedule / dispatch / manual triggers always run.
+    if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
 
     steps:
